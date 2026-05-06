@@ -114,10 +114,13 @@ def generate(
         diffusion = models["diffusion"]
         diffusion.to(device)
 
+        # (160,)
+        freqs = torch.pow(10000, -torch.arange(start=0, end=160, dtype=torch.float32, device=device) / 160)
+
         timesteps = tqdm(sampler.timesteps)
         for i, timestep in enumerate(timesteps):
             # (1, 320)
-            time_embedding = get_time_embedding(timestep).to(device)
+            time_embedding = get_time_embedding(timestep, freqs)
 
             # (Batch_Size, 4, Latents_Height, Latents_Width)
             model_input = latents
@@ -161,10 +164,12 @@ def rescale(x, old_range, new_range, clamp=False):
         x = x.clamp(new_min, new_max)
     return x
 
-def get_time_embedding(timestep):
-    # Shape: (160,)
-    freqs = torch.pow(10000, -torch.arange(start=0, end=160, dtype=torch.float32) / 160) 
+def get_time_embedding(timestep, freqs=None):
+    if freqs is None:
+        # Shape: (160,)
+        freqs = torch.pow(10000, -torch.arange(start=0, end=160, dtype=torch.float32) / 160)
+
     # Shape: (1, 160)
-    x = torch.tensor([timestep], dtype=torch.float32)[:, None] * freqs[None]
+    x = torch.tensor([timestep], dtype=torch.float32, device=freqs.device)[:, None] * freqs[None]
     # Shape: (1, 160 * 2)
     return torch.cat([torch.cos(x), torch.sin(x)], dim=-1)
